@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marqo + InstantSearch.js Demo</title>
+  <!--
+    Marqo + InstantSearch.js — Full-Feature Example
+    ================================================
+    This example shows how to use every supported widget with
+    marqo-instantsearch-client. To run it in a real app:
+
+    1. npm install instantsearch.js github:marqo-ai/marqo-instantsearch-client
+    2. Use a bundler (Vite, webpack, etc.) to import the modules below
+    3. Replace the placeholder values (url, indexName, indexId) with your own
+
+    CSS theme (include in your HTML or import in your bundler):
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/instantsearch.css@8/themes/satellite-min.css" />
+  -->
+</head>
+<body>
+  <!--
+    =====================================================================
+    HTML structure
+    =====================================================================
+
+    <div id="current-refinements"></div>
+
+    <div id="searchbox"></div>
+    <ul id="suggestions-list"></ul>
+
+    <div class="search-panel">
+      <div class="search-panel__filters">
+        <div id="clear-refinements"></div>
+        <div id="brand-filter"></div>
+        <div id="color-filter"></div>
+        <div id="category-menu"></div>
+        <div id="in-stock-toggle"></div>
+        <div id="price-menu"></div>
+        <div id="price-range"></div>
+      </div>
+
+      <div class="search-panel__results">
+        <div id="stats"></div>
+        <div id="sort-by"></div>
+        <div id="hits"></div>
+        <div id="pagination"></div>
+      </div>
+    </div>
+
+    <div id="related-products"></div>
+    <div id="looking-similar"></div>
+    <div id="trending"></div>
+
+    =====================================================================
+    JavaScript
+    =====================================================================
+
+    import instantsearch from 'instantsearch.js';
+    import {
+      searchBox,
+      hits,
+      refinementList,
+      menu,
+      toggleRefinement,
+      numericMenu,
+      rangeInput,
+      pagination,
+      stats,
+      sortBy,
+      currentRefinements,
+      clearRefinements,
+      configure,
+      relatedProducts,
+      lookingSimilar,
+      trendingItems,
+    } from 'instantsearch.js/es/widgets';
+    import { marqoInstantSearchClient } from 'marqo-instantsearch-client';
+
+    // ---------------------------------------------------------------
+    // 1. Create the Marqo search client
+    // ---------------------------------------------------------------
+    const searchClient = marqoInstantSearchClient({
+      url: 'https://your-marqo-endpoint.example.com/api/v1',
+      indexName: 'my-store',
+      indexId: 'my-index-id',
+      userId: 'demo-user', // required for trendingItems
+      facetFields: {
+        brand:       { type: 'string' },
+        color:       { type: 'string' },
+        category:    { type: 'string' },
+        collections: { type: 'array' },
+        price: {
+          type: 'number',
+          ranges: [
+            { to: 50 },
+            { from: 50, to: 100 },
+            { from: 100, to: 200 },
+            { from: 200, name: '$200+' },
+          ],
+        },
+      },
+    });
+
+    // ---------------------------------------------------------------
+    // 2. Set up InstantSearch with all widgets
+    // ---------------------------------------------------------------
+    const search = instantsearch({
+      indexName: 'my-store',
+      searchClient,
+    });
+
+    search.addWidgets([
+      // Search box
+      searchBox({ container: '#searchbox', placeholder: 'Search products...' }),
+
+      // Results
+      hits({
+        container: '#hits',
+        templates: {
+          item: (hit) => `
+            <div class="hit-item">
+              <img src="${hit.variantImageUrl}" alt="${hit.productTitle}" />
+              <div class="hit-item__info">
+                <h3>${hit.productTitle}</h3>
+                <p>${hit.variantTitle ?? ''}</p>
+                <p class="hit-item__price">$${hit.price}</p>
+              </div>
+            </div>
+          `,
+        },
+      }),
+
+      // Active filters display & clear button
+      currentRefinements({ container: '#current-refinements' }),
+      clearRefinements({ container: '#clear-refinements' }),
+
+      // Facet filters — refinementList (checkbox style)
+      refinementList({ container: '#brand-filter', attribute: 'brand' }),
+      refinementList({ container: '#color-filter', attribute: 'color' }),
+
+      // Facet filter — menu (single-select)
+      menu({ container: '#category-menu', attribute: 'category' }),
+
+      // Boolean toggle
+      toggleRefinement({
+        container: '#in-stock-toggle',
+        attribute: 'is_available',
+        templates: {
+          labelText: 'In stock only',
+        },
+      }),
+
+      // Numeric menu — predefined price ranges
+      numericMenu({
+        container: '#price-menu',
+        attribute: 'price',
+        items: [
+          { label: 'All' },
+          { label: 'Under $50', end: 50 },
+          { label: '$50 – $100', start: 50, end: 100 },
+          { label: '$100 – $200', start: 100, end: 200 },
+          { label: '$200+', start: 200 },
+        ],
+      }),
+
+      // Range input — manual min/max price
+      rangeInput({ container: '#price-range', attribute: 'price' }),
+
+      // Sort
+      sortBy({
+        container: '#sort-by',
+        items: [
+          { label: 'Relevance', value: 'my-store' },
+          { label: 'Price (Low to High)', value: 'my-store/sort/price:asc' },
+          { label: 'Price (High to Low)', value: 'my-store/sort/price:desc' },
+        ],
+      }),
+
+      // Info & pagination
+      stats({ container: '#stats' }),
+      pagination({ container: '#pagination' }),
+
+      // Recommendations
+      relatedProducts({
+        container: '#related-products',
+        objectIDs: ['product-123'],
+        limit: 4,
+      }),
+      lookingSimilar({
+        container: '#looking-similar',
+        objectIDs: ['product-123'],
+        limit: 4,
+      }),
+      trendingItems({
+        container: '#trending',
+        limit: 4,
+      }),
+
+      // Global config
+      configure({ hitsPerPage: 20 }),
+    ]);
+
+    search.start();
+
+    // ---------------------------------------------------------------
+    // 3. Query suggestions (custom wiring, not an InstantSearch widget)
+    // ---------------------------------------------------------------
+    const suggestionsEl = document.getElementById('suggestions-list');
+    const searchInput = document.querySelector('.ais-SearchBox-input');
+
+    searchInput?.addEventListener('input', async (e) => {
+      const query = e.target.value;
+      if (query.length < 2) {
+        suggestionsEl.classList.remove('active');
+        return;
+      }
+      const { suggestions } = await searchClient.getSuggestions(query, { limit: 5 });
+      suggestionsEl.innerHTML = suggestions
+        .map(s => `<li class="suggestions__item">${s.suggestion}</li>`)
+        .join('');
+      suggestionsEl.classList.add('active');
+
+      suggestionsEl.querySelectorAll('.suggestions__item').forEach(li => {
+        li.addEventListener('click', () => {
+          search.helper.setQuery(li.textContent).search();
+          suggestionsEl.classList.remove('active');
+        });
+      });
+    });
+  -->
+</body>
+</html>
